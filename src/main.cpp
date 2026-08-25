@@ -29,6 +29,17 @@ AsyncCallbackWebHandler *updateHandler = nullptr;
 bool engineeringModeOn = false;
 uint32_t rebootAtMs = 0;
 
+// Short per-chip suffix (from the factory MAC) so multiple boards flashed
+// with this same firmware don't collide on mDNS hostname or WiFi setup AP
+// name - e.g. "people-sensor-2c5d58" instead of a fixed name every board
+// would otherwise share.
+String deviceIdSuffix() {
+  uint64_t mac = ESP.getEfuseMac();
+  char buf[7];
+  snprintf(buf, sizeof(buf), "%06x", (unsigned)(mac & 0xFFFFFF));
+  return String(buf);
+}
+
 void applyAuth() {
   AuthConfig cfg = loadAuthConfig();
   const char *user = cfg.enabled ? cfg.user.c_str() : "";
@@ -276,8 +287,12 @@ void setup() {
   }
 
   Serial0.begin(LD2410_BAUD, SERIAL_8N1, LD2410_RX_PIN, LD2410_TX_PIN);
-  radar.begin(Serial0);
-  Serial.println("LD2410 radar starting...");
+#if LD2410_DEBUG_LOGGING
+  radar.debug(Serial);
+#endif
+  bool radarBegan = radar.begin(Serial0);
+  Serial.print("LD2410 radar begin(): ");
+  Serial.println(radarBegan ? "ok" : "FAILED (no response on UART)");
 
   feedbackBegin();
   feedbackSetBuzzerEnabled(loadBuzzerEnabled());
@@ -285,8 +300,15 @@ void setup() {
 
   cmdQueue = xQueueCreate(8, sizeof(Command));
 
+  String suffix = deviceIdSuffix();
+  String hostname = String(MDNS_HOSTNAME) + "-" + suffix;
+  String portalSsid = String(WIFI_PORTAL_SSID) + "-" + suffix;
+  Serial.print("Device hostname: ");
+  Serial.println(hostname);
+
   WiFi.mode(WIFI_STA);
   wm.setConfigPortalTimeout(WIFI_PORTAL_TIMEOUT_S);
+  wm.setHostname(hostname.c_str());
 
   NetConfig netCfg = loadNetConfig();
   if (netCfg.staticEnabled) {
@@ -300,7 +322,7 @@ void setup() {
     }
   }
 
-  if (!wm.autoConnect(WIFI_PORTAL_SSID)) {
+  if (!wm.autoConnect(portalSsid.c_str())) {
     Serial.println("WiFi setup timed out, rebooting to retry...");
     delay(1000);
     ESP.restart();
@@ -310,13 +332,15 @@ void setup() {
 
   configTime(0, 0, NTP_SERVER1, NTP_SERVER2); // UTC; browser/HA render local time
 
-  if (MDNS.begin(MDNS_HOSTNAME)) {
+  if (MDNS.begin(hostname.c_str())) {
     MDNS.addService("http", "tcp", 80);
-    Serial.println("mDNS: http://" MDNS_HOSTNAME ".local");
+    Serial.println("mDNS: http://" + hostname + ".local");
   }
 
-  radar.requestFirmwareVersion();
-  radar.requestCurrentConfiguration();
+  Serial.print("LD2410 requestFirmwareVersion(): ");
+  Serial.println(radar.requestFirmwareVersion() ? "ok" : "FAILED (no ACK)");
+  Serial.print("LD2410 requestCurrentConfiguration(): ");
+  Serial.println(radar.requestCurrentConfiguration() ? "ok" : "FAILED (no ACK)");
 
   mqttBegin();
 

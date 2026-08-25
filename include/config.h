@@ -8,6 +8,11 @@
 #define LD2410_TX_PIN 21
 #define LD2410_BAUD 256000
 
+// Prints every raw byte/frame the ld2410 library sees (or doesn't see) to
+// the USB serial console. Handy for diagnosing a dead sensor UART link;
+// noisy in normal use, so leave it at 0 unless actively debugging.
+#define LD2410_DEBUG_LOGGING 0
+
 // ---- WiFi setup portal (WiFiManager) ----
 // On first boot / if saved WiFi fails, the device opens this AP so you can
 // pick your WiFi network from a phone or laptop, no hardcoded credentials.
