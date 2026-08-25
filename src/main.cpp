@@ -32,12 +32,16 @@ uint32_t rebootAtMs = 0;
 // Short per-chip suffix (from the factory MAC) so multiple boards flashed
 // with this same firmware don't collide on mDNS hostname or WiFi setup AP
 // name - e.g. "people-sensor-2c5d58" instead of a fixed name every board
-// would otherwise share.
+// would otherwise share. Uses the last 3 bytes of WiFi.macAddress() (the
+// NIC-specific portion) rather than ESP.getEfuseMac(), whose byte order is
+// reversed relative to the printed MAC and would otherwise yield the
+// vendor/OUI prefix - identical across boards from the same batch. Must be
+// called after WiFi.mode() has run.
 String deviceIdSuffix() {
-  uint64_t mac = ESP.getEfuseMac();
-  char buf[7];
-  snprintf(buf, sizeof(buf), "%06x", (unsigned)(mac & 0xFFFFFF));
-  return String(buf);
+  String mac = WiFi.macAddress(); // "AA:BB:CC:DD:EE:FF"
+  mac.replace(":", "");
+  mac.toLowerCase();
+  return mac.substring(mac.length() - 6);
 }
 
 void applyAuth() {
@@ -300,13 +304,14 @@ void setup() {
 
   cmdQueue = xQueueCreate(8, sizeof(Command));
 
+  WiFi.mode(WIFI_STA);
+
   String suffix = deviceIdSuffix();
   String hostname = String(MDNS_HOSTNAME) + "-" + suffix;
   String portalSsid = String(WIFI_PORTAL_SSID) + "-" + suffix;
   Serial.print("Device hostname: ");
   Serial.println(hostname);
 
-  WiFi.mode(WIFI_STA);
   wm.setConfigPortalTimeout(WIFI_PORTAL_TIMEOUT_S);
   wm.setHostname(hostname.c_str());
 
