@@ -2,6 +2,8 @@
 
 A presence sensor built from an **HLK-LD2410C 24 GHz radar** and an **ESP32-C3**. A motion (PIR) sensor only sees movement. This radar also notices people who are sitting or standing still. The device has a live web dashboard, a calibration wizard, automatic **Home Assistant** setup over MQTT, and an optional LED and entry chime.
 
+![People Sensor dashboard: live presence, signal strength for each distance band, detection range and sensitivity for each band](docs/dashboard.png)
+
 ## Features
 
 - **Live dashboard** at `http://people-sensor-xxxxxx.local/`, updated several times a second over a WebSocket:
